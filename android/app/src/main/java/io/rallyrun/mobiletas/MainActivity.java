@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
   LinearLayout root=new LinearLayout(this),bar=new LinearLayout(this);
   root.setOrientation(1);root.setBackgroundColor(0xff141922);
   root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
-  status=new TextView(this);status.setTextColor(Color.WHITE);status.setPadding(20,0,4,0);status.setText("Entra na pista e toca em Auto");
+  status=new TextView(this);status.setTextColor(Color.WHITE);status.setPadding(20,0,4,0);status.setText("2.1 · Toca em Auto na partida");
   bar.setGravity(Gravity.CENTER_VERTICAL);bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
   start=new Button(this);start.setText("Auto");start.setTextColor(Color.BLACK);start.setBackgroundColor(0xff66eac1);bar.addView(start);
   Button reload=new Button(this);reload.setText("↻");reload.setMinWidth(0);bar.addView(reload,(int)(54*getResources().getDisplayMetrics().density),-2);
@@ -33,14 +33,14 @@ public class MainActivity extends Activity {
   w.setWebChromeClient(new WebChromeClient());
   w.setWebViewClient(new WebViewClient(){
    public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&!allowed(r.getUrl().toString());}
-   public void onPageStarted(WebView v,String u,Bitmap b){stop("Entra na pista e toca em Auto");}
+   public void onPageStarted(WebView v,String u,Bitmap b){stop("2.1 · Toca em Auto na partida");}
   });
   w.loadUrl("https://rallyrun.io/");
   reload.setOnClickListener(v->{stop("A carregar");w.reload();});
   start.setOnClickListener(v->{
    if(active){stop("Parado");return;}
    if(!allowed(w.getUrl()))return;
-   active=true;frames=stale=0;moved=false;yaw=0;begun=still=SystemClock.uptimeMillis();start.setText("Parar");w.setKeepScreenOn(true);w.requestFocus();tick(++session);
+   active=true;frames=stale=0;moved=false;yaw=0;lane=0;begun=still=SystemClock.uptimeMillis();start.setText("Parar");w.setKeepScreenOn(true);w.requestFocus();tick(++session);
   });
   Updates.check(this);
  }
@@ -87,47 +87,77 @@ public class MainActivity extends Activity {
     PixelCopy.request(getWindow(),new Rect(pos[0],pos[1],pos[0]+w.getWidth(),pos[1]+w.getHeight()),img,result->{
      if(session!=id)return;
      if(result!=0){stop("Imagem indisponível");return;}
-     steer(img,speed);img.recycle();h.postDelayed(()->tick(id),70);
+     steer(img,speed);img.recycle();h.postDelayed(()->tick(id),45);
     },h);
    }catch(Exception e){stop("Volta a abrir a pista");}
   });
  }
- void steer(Bitmap b,int speed){
-  // Track the dark route immediately above the red position marker.
-  int ax=160,ay=-1;
-  for(int j=84;j<151;j++)for(int i=152;i<=168;i++){
-   int p=b.getPixel(i,j);
-   if(Color.red(p)>165&&Color.green(p)<115&&Color.blue(p)<115){ay=j;ax=i;}
+ double lane;
+ int green(Bitmap b,int x,int y){return Color.green(b.getPixel(x,y));}
+ // Locate sustained painted stripes, fitting perspective over 25 rows.
+ double road(Bitmap b){
+  int[][] peaks=new int[25][320];
+  for(int j=-12;j<=12;j++)for(int i=5;i<315;i++){
+   int v=green(b,i,193+j);
+   if(v>183)peaks[j+12][i]=Math.max(0,Math.min(24,v-Math.max(green(b,i-4,193+j),green(b,i+4,193+j))-5));
   }
-  double err=0;int count=0,last=ax;
-  if(ay>0)for(int j=ay-5;j>ay-39;j--){
-   int best=150,bx=-1;
-   for(int i=last-5;i<=last+5&&i<319;i++){
-    if(i<1)continue;
-    int p=b.getPixel(i,j),v=Color.green(p)+Math.abs(i-last)*6;
+  double best=0,result=Double.NaN;
+  for(int side:new int[]{-1,1})for(int slope=0;slope<=24;slope+=2)
+   for(int mid=16;mid<304;mid++){
+    double offset=mid-160-side*65;
+    if(Math.abs(offset)>90||Math.abs(offset-lane)>43)continue;
+    int score=0,hits=0;
+    for(int j=-12;j<=12;j++){
+     int i=mid+(int)Math.round(j*side*slope*.1);
+     if(i<2||i>317)continue;
+     int[] row=peaks[j+12];int v=Math.max(row[i],Math.max(row[i-1],row[i+1]));
+     if(v>6)hits++;score+=v;
+    }
+    double rank=score-3*Math.abs(offset-lane)-7*Math.abs(slope-12-side*offset*.17);
+    if(hits>=13&&rank>best){best=rank;result=offset;}
+   }
+  return result;
+ }
+ void steer(Bitmap b,int speed){
+  int red=0;
+  for(int j=118;j<166;j+=2)for(int i=48;i<272;i+=2){
+   int p=b.getPixel(i,j);
+   if(Color.red(p)>170&&Color.green(p)<85&&Color.blue(p)<95)red++;
+  }
+  if(red>950){stop("Aviso vermelho · reinicia a volta");return;}
+  int ay=-1;
+  for(int j=84;j<144;j++)for(int i=156;i<=164;i++){
+   int p=b.getPixel(i,j);
+   if(Color.red(p)>150&&Color.green(p)<125&&Color.blue(p)<125)ay=j;
+  }
+  // Measure displacement from the same stroke at its base, including shadow.
+  double base=0,far=0;int near=0,count=0,last=160;
+  for(int d=5;d<=38&&ay>0;d++){
+   int row=ay-d,best=145,bx=-1;
+   for(int i=Math.max(2,last-5);i<=Math.min(317,last+5);i++){
+    int v=green(b,i,row)+Math.abs(i-last)*4;
     if(v<best){best=v;bx=i;}
    }
    if(bx<0)continue;
-   last=bx;err+=(last-160);count++;
+   last=bx;
+   if(d<=12){base+=bx;near++;}
+   if(d>=23){far+=bx;count++;}
   }
-  if(count<5){
-   stale++;err=0;count=0;
-   for(int j=168;j<202;j+=4){
-    int best=25,center=-1;
-    for(int i=95;i<226;i++){
-     int score=Color.green(b.getPixel(i,j))-(Color.green(b.getPixel(i-6,j))+Color.green(b.getPixel(i+6,j)))/2-Math.abs(i-160)/5;
-     if(score>best){best=score;center=i;}
-    }
-    if(center>=0){err+=(center-160)*.32;count++;}
-   }
-   if(count>=3)stale=0;
-  }else stale=0;
-  if(stale>50){stop("Sem referência · retoma na reta");return;}
-  yaw=.62*yaw+.38*err/Math.max(1,count);
-  int dir=yaw<-2?4:yaw>2?8:0;
-  int limit=stale>4?20:Math.abs(yaw)>6?32:dir==0?72:48;
-  int pedal=speed<0?(frames%10<5?1:0):speed<limit?1:speed>limit+12?2:0;
-  press(pedal|(frames%5<3||Math.abs(yaw)>7?dir:0));frames++;
-  status.setText((speed<0?"Sem leitura":speed+" km/h")+"  "+(dir==4?"←":dir==8?"→":"↑")+"  "+(pedal==1?"Gás":pedal==2?"Travão":"Livre"));
+  boolean map=near>=3&&count>=3;
+  double bend=map?far/count-base/near:0;
+  if(Math.abs(bend)<2.5)bend=0;
+  double offset=road(b);
+  boolean line=!Double.isNaN(offset);
+  double drift=line?offset-lane:0;
+  lane=line?lane+.52*drift:lane*.84;
+  stale=map||line?0:stale+1;
+  if(stale>22){stop("Sem referência · retoma na reta");return;}
+  yaw=.45*yaw+.55*(bend+.13*lane+.18*drift);
+  int dir=yaw<-1.8?4:yaw>1.8?8:0;
+  int limit=stale>3?16:Math.abs(bend)>5||Math.abs(lane)>36?27:bend!=0||!line?34:49;
+  int pedal=speed<0?(frames%10<3?1:0):speed<limit-2?1:speed>limit+6?2:0;
+  int turn=(frames%4==0||Math.abs(yaw)>5&&frames%4==1)?dir:0;
+  press(pedal|turn);frames++;
+  status.setText((speed<0?"?":speed+" km/h")+" "+(turn==4?"←":turn==8?"→":"↑")+" "+(line?"Faixa":map?"Mapa":"A procurar"));
  }
 }
