@@ -1,13 +1,7 @@
-# RallyRun TAS Android
+## Rally Pilot 2 para Android
 
-A small Android WebView app for RallyRun test sessions. It opens `https://rallyrun.io/` and injects `app/src/main/assets/driver.js`, which adds the touch-friendly TAS panel.
+[Instalar a APK assinada](https://raw.githubusercontent.com/atsisqual/RallyRunQA/main/releases/RallyPilot.apk)
 
-Build locally with JDK 17, Android SDK platform 35, and Gradle 8.9:
+Abre o jogo em modo vertical, seleciona os botões táteis e toca em Auto na partida. Parar larga os pedais e a direção. O piloto experimental segue o minimapa e procura marcas na estrada. A neve e a posição dos controlos podem afetar a leitura. A aplicação procura atualizações ao abrir e pede confirmação para instalar.
 
-```sh
-gradle --no-daemon assembleDebug
-```
-
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The GitHub Actions workflow `RallyRun Android APK` builds and uploads the same APK as the `RallyRun-TAS-Android` artifact.
-
-Keep RallyRun in the foreground while a sequence runs. Android may throttle timers in the background. The APK is an unpackaged test helper, not a Play Store release.
+O workflow Android produz uma APK sem assinatura para manutenção. Para publicar uma atualização, aumenta versionCode, compila, assina com a mesma chave privada fora do Git e atualiza releases/RallyPilot.apk e releases/version.txt no mesmo commit.
