@@ -1,0 +1,20 @@
+{
+  "name": "rallyrun-qa",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node src/run.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0"
+  },
+  "type": "module"
+}

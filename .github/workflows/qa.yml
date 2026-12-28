@@ -1,0 +1,60 @@
+name: RallyRun QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL a testar (escreve 'teste' para usar o jogo falso do repositório)"
+        default: "https://rallyrun.io/"
+        required: true
+      laps:
+        description: "Número de voltas automáticas"
+        default: "1"
+      max_lap_seconds:
+        description: "Tempo máximo por volta (segundos)"
+        default: "240"
+      finish_regex:
+        description: "Texto que indica fim de volta (expressão regular)"
+        default: "(finish|finished|lap time|best lap|new best|result)"
+      start_keys:
+        description: "Teclas para começar, separadas por vírgula"
+        default: "Enter"
+  # Para correr todos os dias às 6h (UTC), tira o # das duas linhas abaixo:
+  # schedule:
+  #   - cron: "0 6 * * *"
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Correr o bot
+        env:
+          TARGET_URL: ${{ github.event.inputs.url || 'https://rallyrun.io/' }}
+          LAPS: ${{ github.event.inputs.laps || '1' }}
+          MAX_LAP_SECONDS: ${{ github.event.inputs.max_lap_seconds || '240' }}
+          FINISH_REGEX: ${{ github.event.inputs.finish_regex || '(finish|finished|lap time|best lap|new best|result)' }}
+          START_KEYS: ${{ github.event.inputs.start_keys || 'Enter' }}
+        run: |
+          if [ "$TARGET_URL" = "teste" ]; then export TARGET_URL="file://$PWD/test/fake-game.html"; fi
+          npm test
+
+      - name: Guardar relatório, capturas e vídeo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-qa
+          path: reports/
+          retention-days: 14
