@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
    int anchor=-1;
    for(int i=157;i<=165;i++){
     int hits=0;
-    for(int j=94;j<=103;j++)if(green(b,i,j)<130)hits++;
+    for(int j=94;j<=103;j++)if(green(b,i,j)<130&&Math.max(green(b,i-7,j),green(b,i+7,j))>165)hits++;
     if(hits>=6){anchor=i;break;}
    }
    if(anchor>=0){
