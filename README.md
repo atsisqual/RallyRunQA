@@ -58,3 +58,9 @@ HEADLESS=false npm test
 
 - O GitHub Actions não tem placa gráfica e o WebGL corre por software. Os testes funcionais servem, mas os FPS medidos lá não representam um dispositivo real. Se o jogo não arrancar lá, o teste "Carregamento do jogo" falha com essa mensagem.
 - A deteção da estrada é por cor. Se a câmara por omissão não mostrar a estrada à frente do carro, ou a estrada tiver a cor da berma, a condução falha. Se o jogo de teste expuser a posição do carro, o bot pode passar a usá-la e fica muito mais fiável.
+
+## App Android (TAS no telemóvel)
+
+O projeto `android/` contém uma app WebView que abre o RallyRun e injeta o painel TAS. Mantém o jogo aberto em primeiro plano enquanto a sequência corre; o Android pode abrandar temporizadores quando a app fica em segundo plano.
+
+A APK debug é compilada pelo workflow **RallyRun Android APK**. No GitHub, abre **Actions** → **RallyRun Android APK**, escolhe **Run workflow** e depois descarrega o artefacto `RallyRun-TAS-Android`. No Android, abre o APK descarregado e autoriza a instalação desta origem se o sistema pedir. Dentro da app, inicia o jogo e usa o botão TAS.
