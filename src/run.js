@@ -116,7 +116,15 @@ async function driveLap(page, vp, lapNo) {
     if (++tick % 25 === 0) {
       await sampleMetrics(page);
       const txt = await bodyText(page);
-      if (txt !== textBefore && cfg.finishRegex.test(txt)) {
+      const fake = cfg.url.startsWith('file:') && /^Finished! Lap time [0-9.]+s/.test(txt);
+      const resultsVisible = () => page.getByText(/^(race again|post my time|correr novamente|publicar o meu tempo|correr de novo)$/i).first().isVisible();
+      const clock = s => s.match(/\d+:\d{2}[.,]\d{2,3}/)?.[0];
+      let confirmed = false;
+      if (!fake && txt !== textBefore && clock(txt) && await resultsVisible()) {
+        await sleep(1200);
+        confirmed = await resultsVisible() && clock(txt) === clock(await bodyText(page));
+      }
+      if (fake || confirmed) {
         await releaseAll(page);
         return { finished: true, seconds: (Date.now() - t0) / 1000, restarts, onRoadPct: Math.round(100 * onRoad / frames), avgSteerError: +(steerSum / Math.max(onRoad, 1)).toFixed(3) };
       }

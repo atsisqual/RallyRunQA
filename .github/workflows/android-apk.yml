@@ -32,11 +32,15 @@ jobs:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon assembleDebug
+        run: |
+          gradle --no-daemon assembleRelease
+          mkdir delivery
+          cp app/build/outputs/apk/release/app-release-unsigned.apk delivery/
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" delivery/
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: RallyRun-TAS-Android
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/delivery/
           if-no-files-found: error
           retention-days: 14
